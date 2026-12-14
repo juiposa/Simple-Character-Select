@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using FFXIVClientStructs.FFXIV.Client.UI.Info;
 using SimpleCharacterSelectPlugin.Models;
 
 namespace SimpleCharacterSelectPlugin.Integration;
@@ -99,6 +100,17 @@ public static class CustomizeIntegration
         {
             Plugin.Log.Warning($"Customize+ Revert Failed: {ex.Message}");
         }
+    }
+
+    public static void ApplyTempProfileToObject(ushort objectId, (Guid, string) profileId)
+    {
+        var profile = CustomizeIpc.GetByUniqueId?.InvokeFunc(profileId.Item1);
+        if (!profile.HasValue || profile.Value.Item2 == null)
+        {
+            return;
+        }
+        CustomizeIpc.SetTempProfile?.InvokeFunc(objectId, profile.Value.Item2);
+        Plugin.Log.Debug($"Customize+ Applied to Target '{profileId.Item2}', guid: {profileId.Item1}");
     }
     
 }

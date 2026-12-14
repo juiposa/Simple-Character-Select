@@ -60,14 +60,19 @@ namespace SimpleCharacterSelectPlugin.Integration
         // Switch penumbra collection and set the Penumbra UI to it
         public static void SwitchCollection(string collectionName)
         {
+            var local = Plugin.ObjectTable.LocalPlayer;
+            if (local == null) return;
+            
+            SwitchCollectionForObject(local.ObjectIndex, collectionName);
+        }
+
+        public static void SwitchCollectionForObject(int objectId, string collectionName)
+        {
             if (!IsPenumbraAvailable())
             {
                 Plugin.Log.Warning("Penumbra API not available for collection switching");
                 return;
             }
-
-            var local = Plugin.ObjectTable.LocalPlayer;
-            if (local == null) return;
 
             try
             {
@@ -87,7 +92,7 @@ namespace SimpleCharacterSelectPlugin.Integration
                     $"Setting Penumbra UI current collection - Name: {collectionName}, GUID: {targetCollection.Key}");
 
                 var (resultInt, _) = PenumbraIpc.SetCollectionForObject!.InvokeFunc(
-                    local.ObjectIndex,
+                    objectId,
                     targetCollection.Key,
                     false,
                     false

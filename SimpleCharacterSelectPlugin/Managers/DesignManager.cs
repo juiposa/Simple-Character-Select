@@ -1,4 +1,5 @@
 using System;
+using Dalamud.Game.ClientState.Objects.Types;
 using SimpleCharacterSelectPlugin.Integration;
 using SimpleCharacterSelectPlugin.Models;
 
@@ -58,6 +59,21 @@ public static class DesignManager
          {
              Plugin.Log.Debug("Deferring design to Glamourer");
          }
+     }
+
+     public static void ApplyProfileToTarget(Character character, Guid? designId)
+     {
+         CharacterDesign design = character.GetDesignByIdOrDefault(designId);
+         IGameObject? Target = Plugin.TargetManager.GPoseTarget;
+         if (Target == null || !Target.IsValid())
+         {
+             Plugin.Log.Debug($"TARGET NOT VALID {Target?.Name} {Target?.ObjectIndex}");
+             return;
+         }
+         Plugin.Log.Debug($"Applying profile to current target {character.Data.Name} {design.Name}");
+         PenumbraIntegration.SwitchCollectionForObject(Target.ObjectIndex, design.PenumbraCollection);
+         CustomizeIntegration.ApplyTempProfileToObject(Target.ObjectIndex, design.CustomizeProfileTuple);
+         GlamourerIntegration.ApplyGlamourerDesignToActor(Target.ObjectIndex, design.GlamourerDesign);
      }
      
      public static void RevertAllChanges(PlayerCharacter pc)

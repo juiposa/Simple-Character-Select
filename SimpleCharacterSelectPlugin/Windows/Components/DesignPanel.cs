@@ -23,6 +23,7 @@ namespace SimpleCharacterSelectPlugin.Windows.Components
         private UIStyles uiStyles;
 
         public bool IsOpen { get; private set; } = false;
+        private bool IsGpose { get; set; } = false;
         private int activeCharacterIndex = -1;
         private Character? currentCharacter;
 
@@ -82,6 +83,8 @@ namespace SimpleCharacterSelectPlugin.Windows.Components
 
             // Scale the panel dimensions
             float scaledPanelWidth = PanelWidth * GetSafeScale(totalScale);
+
+            IsGpose = Plugin.ClientState.IsGPosing;
 
             DrawDesignPanelContent(totalScale, scaledPanelWidth);
         }
@@ -218,93 +221,6 @@ namespace SimpleCharacterSelectPlugin.Windows.Components
                 ImGui.SetTooltip(name);
 
             ImGui.Spacing();
-        }
-
-        private void DrawFolderCreationPopup(Character character, float scale)
-        {
-            if (ImGui.BeginPopup("CreateFolderPopup"))
-            {
-                ImGui.Text("New Folder Name:");
-                ImGui.SetNextItemWidth(200 * scale);
-                ImGui.InputText("##NewFolder", ref newFolderName, 100);
-
-                ImGui.Spacing();
-                ImGui.Text("Folder Color:");
-
-                // Colour selection
-                var quickColors = new[]
-                {
-                    (Vector3?)null, // Auto
-                    new Vector3(0.8f, 0.2f, 0.2f), // Red
-                    new Vector3(0.3f, 0.8f, 0.3f), // Green
-                    new Vector3(0.3f, 0.5f, 0.9f), // Blue
-                    new Vector3(0.7f, 0.3f, 0.9f)  // Purple
-                };
-
-                float colorButtonSize = 30f * scale;
-                for (int i = 0; i < quickColors.Length; i++)
-                {
-                    var color = quickColors[i];
-                    bool isSelected = (newFolderSelectedColor == null && color == null) ||
-                                     (newFolderSelectedColor != null && color != null &&
-                                      Vector3.Distance(newFolderSelectedColor.Value, color.Value) < 0.1f);
-
-                    if (i > 0) ImGui.SameLine();
-
-                    Vector4 buttonColor = color.HasValue
-                        ? new Vector4(color.Value.X, color.Value.Y, color.Value.Z, 1.0f)
-                        : new Vector4(0.5f, 0.5f, 0.5f, 1.0f);
-
-                    ImGui.PushStyleColor(ImGuiCol.Button, buttonColor);
-                    ImGui.PushStyleColor(ImGuiCol.ButtonHovered, new Vector4(buttonColor.X * 1.2f, buttonColor.Y * 1.2f, buttonColor.Z * 1.2f, 1.0f));
-                    ImGui.PushStyleColor(ImGuiCol.ButtonActive, new Vector4(buttonColor.X * 0.8f, buttonColor.Y * 0.8f, buttonColor.Z * 0.8f, 1.0f));
-
-                    if (isSelected)
-                    {
-                        ImGui.PushStyleColor(ImGuiCol.Border, new Vector4(1, 1, 1, 1));
-                        ImGui.PushStyleVar(ImGuiStyleVar.FrameBorderSize, 3f * scale);
-                    }
-
-                    if (ImGui.Button($"##Color{i}", new Vector2(colorButtonSize, colorButtonSize)))
-                    {
-                        newFolderSelectedColor = color;
-                    }
-
-                    if (isSelected)
-                    {
-                        ImGui.PopStyleVar();
-                        ImGui.PopStyleColor();
-                    }
-
-                    ImGui.PopStyleColor(3);
-                }
-
-                ImGui.Separator();
-
-                float buttonWidth = 60f * scale;
-                if (ImGui.Button("Create", new Vector2(buttonWidth, 0)))
-                {
-                    var folder = new DesignFolder(newFolderName, Guid.NewGuid())
-                    {
-                        ParentFolderId = null,
-                        SortOrder = character.Data.DesignFolders.Count,
-                        CustomColor = newFolderSelectedColor
-                    };
-                    character.Data.DesignFolders.Add(folder);
-                    plugin.SaveConfiguration();
-                    newFolderName = "";
-                    newFolderSelectedColor = null;
-                    ImGui.CloseCurrentPopup();
-                }
-                ImGui.SameLine();
-                if (ImGui.Button("Cancel", new Vector2(buttonWidth, 0)))
-                {
-                    newFolderName = "";
-                    newFolderSelectedColor = null;
-                    ImGui.CloseCurrentPopup();
-                }
-                ImGui.EndPopup();
-            }
         }
 
         private void DrawDesignForm(Character character, float scale)
@@ -1095,8 +1011,9 @@ namespace SimpleCharacterSelectPlugin.Windows.Components
 
         private void DrawCompactDesignActionButtons(Character character, CharacterDesign design, Vector2 rowMin, float rowW, float rowH, float btnSize, float spacing, float pad, float scale)
         {
+            var numButtons = IsGpose ? 4 : 3;
             // Position buttons
-            float startX = rowMin.X + rowW - (3 * btnSize + 2 * spacing + pad);
+            float startX = rowMin.X + rowW - (numButtons * btnSize + 2 * spacing + pad);
             float buttonY = rowMin.Y + (rowH - btnSize) / 2;
 
             // Dark button styling
@@ -1108,10 +1025,10 @@ namespace SimpleCharacterSelectPlugin.Windows.Components
             // Apply button
             ImGui.SetCursorScreenPos(new Vector2(startX, buttonY));
             ImGui.PushFont(UiBuilder.IconFont);
-            ImGui.PushStyleColor(ImGuiCol.Text, new Vector4(0.3f, 0.8f, 0.3f, 1f)); // Green
-            if (ImGui.Button("\uf00c", new Vector2(btnSize, btnSize)))
+            ImGui.PushStyleColor(ImGuiCol.Text, Colors.Green); // Green
+            if (ImGui.Button(FontAwesomeIcon.Check.ToIconString(), new Vector2(btnSize, btnSize)))
             {
-                Plugin.Log.Debug($"DesignWindow applying design {character.Data.Name}");
+                Plugin.Log.Debug($"DesignWindow applying design {character.Data.Name} {design.Name}");
                 plugin.ActivePlayer.QueueUpdate(character, design.Id);
             
                 plugin.QuickSwitchWindow.RefreshSelection();
@@ -1122,7 +1039,8 @@ namespace SimpleCharacterSelectPlugin.Windows.Components
             if (ImGui.IsItemHovered())
             {
                 ImGui.BeginTooltip();
-                ImGui.Text("Apply Design");
+                var applyMsg = IsGpose ? "Apply Design To Self" : "Apply Design";
+                ImGui.Text(applyMsg);
 
                 // Preview image in tooltip
                 if (!string.IsNullOrEmpty(design.PreviewImagePath) && File.Exists(design.PreviewImagePath))
@@ -1138,11 +1056,27 @@ namespace SimpleCharacterSelectPlugin.Windows.Components
                 ImGui.EndTooltip();
             }
 
+            if (IsGpose)
+            {
+                ImGui.SetCursorScreenPos(new Vector2(startX + btnSize + spacing, buttonY));
+                ImGui.PushFont(UiBuilder.IconFont);
+                ImGui.PushStyleColor(ImGuiCol.Text, Colors.Yellow); 
+                if (ImGui.Button(FontAwesomeIcon.Bullseye.ToIconString(), new Vector2(btnSize, btnSize)))
+                {
+                    Plugin.Log.Debug($"DesignWindow apply to target {character.Data.Name} {design.Name}");
+                    DesignManager.ApplyProfileToTarget(character, design.Id);
+                }
+                ImGui.PopStyleColor();
+                ImGui.PopFont();
+                
+                if (ImGui.IsItemHovered()) ImGui.SetTooltip("Apply Design To Target");
+            }
+
             // Edit button
-            ImGui.SetCursorScreenPos(new Vector2(startX + btnSize + spacing, buttonY));
+            ImGui.SetCursorScreenPos(new Vector2(startX + (btnSize + spacing) * (numButtons - 2), buttonY));
             ImGui.PushFont(UiBuilder.IconFont);
             ImGui.PushStyleColor(ImGuiCol.Text, Colors.Blue); // Blue
-            if (ImGui.Button("\uf044", new Vector2(btnSize, btnSize)))
+            if (ImGui.Button(FontAwesomeIcon.Edit.ToIconString(), new Vector2(btnSize, btnSize)))
             {
                 // Open edit window first
                 OpenEditDesignWindow(character, design);
@@ -1153,11 +1087,11 @@ namespace SimpleCharacterSelectPlugin.Windows.Components
             if (ImGui.IsItemHovered()) ImGui.SetTooltip("Edit Design");
 
             // Delete button
-            ImGui.SetCursorScreenPos(new Vector2(startX + 2 * (btnSize + spacing), buttonY));
+            ImGui.SetCursorScreenPos(new Vector2(startX + (btnSize + spacing) * (numButtons - 1), buttonY));
             ImGui.PushFont(UiBuilder.IconFont);
             ImGui.PushStyleColor(ImGuiCol.Text, Colors.Red); // Red
             var io = ImGui.GetIO();
-            if (ImGui.Button("\uf2ed", new Vector2(btnSize, btnSize)) && io.KeyCtrl && io.KeyShift)
+            if (ImGui.Button(FontAwesomeIcon.TrashAlt.ToIconString(), new Vector2(btnSize, btnSize)) && io.KeyCtrl && io.KeyShift)
             {
                 character.Data.Designs.Remove(design);
                 plugin.SaveConfiguration();

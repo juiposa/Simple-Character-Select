@@ -7,11 +7,16 @@ public class GlamourerIntegration
 {
     public static void ApplyGlamourerDesign(string designName)
     {
+        var local = Plugin.ObjectTable.LocalPlayer;
+        if (local == null) return;
+        
+        ApplyGlamourerDesignToActor((int)local.ObjectIndex, designName);
+    }
+
+    public static void ApplyGlamourerDesignToActor(int objectIndex, string designName)
+    {
         try
         {
-            var local = Plugin.ObjectTable.LocalPlayer;
-            if (local == null) return;
-
             // Get design list and find matching design
             var designs = GlamourerIpc.GetDesigns?.InvokeFunc();
             if (designs == null)
@@ -33,7 +38,7 @@ public class GlamourerIntegration
             // Lock design flag set
             // Prevents Glamourer from trying to apply gearset glamour plates and locks the design state to prevent automations
             const ulong lockDesignFlags = 0x0EuL;
-            var result = GlamourerIpc.ApplyDesign?.InvokeFunc(matchingDesign.Key, (int)local.ObjectIndex, 0u, lockDesignFlags);
+            var result = GlamourerIpc.ApplyDesign?.InvokeFunc(matchingDesign.Key, objectIndex, 0u, lockDesignFlags);
             Plugin.Log.Debug($"Glamourer Applied '{designName}', result: {result}");
         }
         catch (Exception ex)
